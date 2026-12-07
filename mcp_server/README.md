@@ -207,6 +207,31 @@ Make sure Ollama is running locally with: `ollama serve`
 > `extracted_entities`, set `structured_output_mode: "json_object"` so Graphiti injects the schema into the prompt
 > instead of relying on provider-side schema enforcement.
 
+### Reranker Selection
+
+The server builds a cross-encoder (reranker) client at startup. It takes the first match
+in this order, so an OpenAI API key is needed only when OpenAI supplies the reranker:
+
+1. The LLM provider, if it has a reranker in `graphiti-core`.
+2. The embedder provider, if it has one.
+3. The local `BGERerankerClient`.
+
+| Provider       | Reranker                                         |
+| -------------- | ------------------------------------------------ |
+| `openai`       | `OpenAIRerankerClient`                           |
+| `azure_openai` | `OpenAIRerankerClient` on the Azure `openai/v1/` endpoint |
+| `gemini`       | `GeminiRerankerClient`                           |
+| `anthropic`, `groq`, `voyage` | none, so the next step is tried   |
+
+For example, a Gemini LLM gets the Gemini reranker. An Anthropic LLM with an OpenAI embedder
+gets the OpenAI reranker. An Anthropic LLM with a Voyage embedder falls back to the local BGE
+reranker, which downloads `BAAI/bge-reranker-v2-m3` (about 2.3 GB) on first run and needs the
+`providers` extra (`uv sync --extra providers`). Without that extra, startup fails with an
+error that names these options.
+
+The server log records which reranker it chose, for example
+`Using GeminiRerankerClient from LLM provider`.
+
 ### Entity Types
 
 Graphiti MCP Server includes built-in entity types for structured knowledge extraction. These entity types are always enabled and configured via the `entity_types` section in your `config.yaml`:
